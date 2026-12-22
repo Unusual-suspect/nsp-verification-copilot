@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NSP Pre-Submission Verification Co-Pilot — Live Dual-Mode Prototype</title>
+<style>
+  :root {
+    --navy: #0B2E59;
+    --navy-dark: #071F3D;
+    --teal: #0D7377;
+    --teal-soft: #E6F4F4;
+    --amber: #D97706;
+    --amber-soft: #FEF3C7;
+    --green: #137333;
+    --green-soft: #E6F4EA;
+    --red: #C5221F;
+    --red-soft: #FCE8E6;
+    --ink: #1A1A1A;
+    --muted: #595959;
+    --bg: #F4F6F9;
+    --border: #DCE2EA;
+    --white: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { background: #E9EEF5; color: var(--ink); min-height: 100vh; }
+
+  /* Top Prototype Control Bar */
+  .topbar {
+    background: var(--navy-dark); color: var(--white);
+    padding: 12px 24px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 3px solid var(--teal); gap: 16px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-badge {
+    background: var(--teal); color: #fff; font-weight: 800; font-size: 12px;
+    padding: 4px 9px; border-radius: 6px; letter-spacing: 0.5px;
+  }
+  .brand h1 { font-size: 16px; font-weight: 700; }
+  .brand p { font-size: 11px; color: #B8C7DC; }
+  .mode-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .mode-btn {
+    background: rgba(255,255,255,0.1); color: #E2E8F0; border: 1px solid rgba(255,255,255,0.2);
+    padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .mode-btn.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .mode-btn:hover:not(.active) { background: rgba(255,255,255,0.18); }
+
+  /* Main Stage */
+  .stage { max-width: 1220px; margin: 22px auto; padding: 0 20px 36px; }
+  .split-layout { display: grid; grid-template-columns: 380px 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 900px) { .split-layout { grid-template-columns: 1fr; } }
+
+  /* Phone Frame */
+  .phone {
+    width: 368px; background: #111827; border-radius: 34px; padding: 10px;
+    box-shadow: 0 18px 40px rgba(11, 46, 89, 0.22); margin: 0 auto;
+  }
+  .phone-screen {
+    background: #ECE5DD; border-radius: 26px; overflow: hidden;
+    display: flex; flex-direction: column; height: 678px; position: relative;
+  }
+  .status-bar {
+    background: #075E54; color: #fff; font-size: 10px; padding: 6px 16px 2px;
+    display: flex; justify-content: space-between; font-weight: 600;
+  }
+  .wa-header {
+    background: #075E54; color: #fff; padding: 8px 12px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .wa-avatar {
+    width: 32px; height: 32px; border-radius: 50%; background: var(--navy);
+    border: 1.5px solid #93C5FD; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; color: #fff; flex-shrink: 0;
+  }
+  .wa-title { flex: 1; }
+  .wa-title .name { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+  .wa-title .sub { font-size: 9.5px; color: #D1FAE5; }
+  .verified-dot {
+    display: inline-block; background: #34D399; color: #064E3B; font-size: 8px;
+    font-weight: 800; padding: 1px 4px; border-radius: 3px;
+  }
+  .lang-pill {
+    background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.3);
+    font-size: 9.5px; font-weight: 700; padding: 3px 7px; border-radius: 10px; cursor: pointer;
+  }
+  .privacy-strip {
+    background: #FEF9C3; color: #713F12; font-size: 9px; padding: 4px 10px;
+    text-align: center; border-bottom: 1px solid #FDE047; font-weight: 600;
+  }
+  .chat-body {
+    flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .msg {
+    max-width: 92%; padding: 8px 10px; border-radius: 10px; font-size: 11px; line-height: 1.38;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+  .msg.user { align-self: flex-end; background: #DCF8C6; border-top-right-radius: 2px; }
+  .msg.bot { align-self: flex-start; background: #FFFFFF; border-top-left-radius: 2px; width: 96%; max-width: 96%; }
+  .msg-time { font-size: 8.5px; color: #6B7280; text-align: right; margin-top: 3px; }
+
+  /* Cards inside Bot Message */
+  .card-title { font-size: 11px; font-weight: 800; color: var(--navy); margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+  .badge {
+    font-size: 8.5px; font-weight: 800; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.2px;
+  }
+  .badge.pass { background: var(--green-soft); color: var(--green); border: 1px solid #86EFAC; }
+  .badge.warn { background: var(--amber-soft); color: #92400E; border: 1px solid #FCD34D; }
+  .badge.fail { background: var(--red-soft); color: var(--red); border: 1px solid #FCA5A5; }
+  .badge.info { background: var(--teal-soft); color: var(--teal); border: 1px solid #99F6E4; }
+
+  .ocr-grid {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+    padding: 6px 8px; margin: 5px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+  }
+  .ocr-field { font-size: 9.5px; }
+  .ocr-field label { display: block; color: var(--muted); font-size: 8.5px; font-weight: 600; }
+  .ocr-field strong { color: var(--ink); font-size: 10px; }
+  .ocr-field input {
+    width: 100%; font-size: 10px; font-weight: 700; padding: 2px 4px;
+    border: 1.5px solid var(--amber); border-radius: 4px; background: #FFFBEB; color: #92400E;
+  }
+
+  .check-list { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+  .check-row {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 5px; padding: 4px 7px;
+    font-size: 9.8px;
+  }
+
+  .citation-box {
+    background: #EFF6FF; border-left: 3px solid var(--navy); padding: 5px 7px;
+    border-radius: 4px; font-size: 9px; color: #1E3A8A; margin-top: 6px;
+  }
+  .citation-box a { color: var(--teal); font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+  .voice-bar {
+    display: flex; align-items: center; gap: 6px; background: #F1F5F9;
+    border: 1px solid #CBD5E1; border-radius: 14px; padding: 4px 8px; margin-top: 6px;
+    font-size: 9px; color: var(--navy); font-weight: 600;
+  }
+  .play-dot {
+    width: 18px; height: 18px; border-radius: 50%; background: var(--teal); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 8px; cursor: pointer;
+  }
+
+  .btn-row { display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap; }
+  .wa-btn {
+    flex: 1; padding: 6px 7px; border-radius: 6px; font-size: 9.5px; font-weight: 700;
+    border: 1px solid var(--teal); background: var(--teal); color: #fff; cursor: pointer;
+    text-align: center;
+  }
+  .wa-btn.secondary { background: #fff; color: var(--navy); border-color: var(--navy); }
+  .wa-btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+  .wa-btn.amber { background: var(--amber); border-color: var(--amber); color: #fff; }
+
+  .wa-footer {
+    background: #F0F2F5; padding: 6px 10px; display: flex; align-items: center; gap: 6px;
+    border-top: 1px solid #D1D5DB; font-size: 9.5px; color: var(--muted);
+  }
+  .wa-input-mock {
+    flex: 1; background: #fff; border-radius: 14px; padding: 5px 10px;
+    border: 1px solid #D1D5DB; font-size: 9.5px; color: #6B7280;
+  }
+
+  /* Right Side Context / Spec Panel */
+  .side-panel {
+    background: var(--white); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px; box-shadow: 0 4px 14px rgba(11, 46, 89, 0.06);
+  }
+  .side-panel h2 { font-size: 16px; color: var(--navy); margin-bottom: 6px; }
+  .side-panel p.lead { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; line-height: 1.45; }
+  .scenario-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .sc-card {
+    border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 12px; cursor: pointer;
+    background: var(--bg); transition: all 0.15s;
+  }
+  .sc-card.active { border-color: var(--teal); background: var(--teal-soft); }
+  .sc-card h3 { font-size: 12px; color: var(--navy); margin-bottom: 3px; }
+  .sc-card p { font-size: 10.5px; color: var(--muted); line-height: 1.35; }
+
+  .ac-box {
+    border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-top: 12px;
+  }
+  .ac-head {
+    background: var(--navy); color: #fff; padding: 7px 12px; font-size: 11.5px; font-weight: 700;
+    display: flex; justify-content: space-between;
+  }
+  .ac-item {
+    padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 11px; line-height: 1.4;
+    display: flex; gap: 8px; align-items: flex-start;
+  }
+  .ac-item:last-child { border-bottom: none; }
+  .ac-id {
+    background: var(--teal-soft); color: var(--teal); font-weight: 800; font-size: 10px;
+    padding: 2px 6px; border-radius: 4px; flex-shrink: 0;
+  }
+
+  /* VLE Workbench Console */
+  .vle-shell {
+    background: var(--white); border: 1px solid #CBD5E1; border-radius: 12px;
+    overflow: hidden; box-shadow: 0 12px 30px rgba(11, 46, 89, 0.12);
+    max-width: 960px; margin: 0 auto;
+  }
+  .vle-nav {
+    background: var(--navy); color: #fff; padding: 10px 18px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .vle-nav .left { display: flex; align-items: center; gap: 10px; }
+  .vle-nav h2 { font-size: 14px; font-weight: 700; }
+  .vle-nav .meta { font-size: 10.5px; color: #CBD5E1; }
+  .vle-kpis {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    padding: 12px 18px; background: var(--bg); border-bottom: 1px solid var(--border);
+  }
+  .kpi-tile {
+    background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
+  }
+  .kpi-tile .k-lbl { font-size: 9.5px; color: var(--muted); font-weight: 600; }
+  .kpi-tile .k-val { font-size: 17px; font-weight: 800; color: var(--navy); margin-top: 2px; }
+  .kpi-tile .k-sub { font-size: 9px; color: var(--teal); font-weight: 600; }
+
+  .vle-body { padding: 14px 18px; }
+  .vle-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .vle-table th {
+    text-align: left; background: #F1F5F9; color: var(--navy); padding: 7px 9px;
+    border-bottom: 1.5px solid #CBD5E1; font-size: 10px; text-transform: uppercase;
+  }
+  .vle-table td { padding: 8px 9px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .vle-action-btn {
+    padding: 4px 8px; border-radius: 5px; font-size: 10px; font-weight: 700; cursor: pointer;
+    border: 1px solid var(--navy); background: var(--navy); color: #fff;
+  }
+  .vle-action-btn.outline { background: #fff; color: var(--red); border-color: var(--red); }
+  .vle-action-btn.teal { background: var(--teal); border-color: var(--teal); }
+
+  .vle-detail-bar {
+    margin-top: 12px; background: #FFFBEB; border: 1px solid #FCD34D; border-radius: 8px;
+    padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    font-size: 11px;
+  }
+
+  /* Capture isolation classes */
+  body.capture-mode { background: transparent !important; min-height: auto; }
+  body.capture-mode .topbar, body.capture-mode .side-panel { display: none !important; }
+  body.capture-mode .stage { margin: 0; padding: 8px; max-width: none; }
+  body.capture-mode .split-layout { display: block; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="brand-badge">NSP CO-PILOT MVP</span>
+    <div>
+      <h1>One Window, Many Services — Live Dual-Mode Prototype</h1>
+      <p>National Scholarship Portal (NSP) + State e-District Certificate Pre-Check | Fictionalized Demo Data (Rule 3)</p>
+    </div>
+  </div>
+  <div class="mode-tabs">
+    <button class="mode-btn active" id="tab-citizen" onclick="switchMode('citizen')">1. Citizen Companion (WhatsApp / Shared Phone)</button>
+    <button class="mode-btn" id="tab-vle" onclick="switchMode('vle')">2. CSC VLE Assisted Workbench</button>
+  </div>
+</div>
+
+<div class="stage">
+  <!-- MODE 1: CITIZEN COMPANION -->
+  <div id="view-citizen" class="split-layout">
+    <div class="phone" id="phone-capture">
+      <div class="phone-screen">
+        <div class="status-bar">
+          <span>9:41 PM · Shared Phone</span>
+          <span>4G · 62%</span>
+        </div>
+        <div class="wa-header">
+          <div class="wa-avatar">NSP</div>
+          <div class="wa-title">
+            <div class="name">NSP Sahayak (Official Pilot) <span class="verified-dot">GOV.IN</span></div>
+            <div class="sub">Read-Only Pre-Check · VID XXXX-4821</div>
+          </div>
+          <button class="lang-pill" id="lang-btn" onclick="toggleLang()">हिन्दी / EN</button>
+        </div>
+        <div class="privacy-strip">
+          DPDP 2025 Protected · Zero Raw Aadhaar · Scan auto-purged in 24h
+        </div>
+
+        <!-- SCENARIO A: HAPPY PATH -->
+        <div class="chat-body" id="chat-happy">
+          <div class="msg user">
+            <div id="h-u1">Attached: <strong>Income_Cert_Gaya_2026.jpg</strong><br>Deadline is tomorrow for PMS-SC. Will this certificate work?</div>
+            <div class="msg-time">9:38 PM ✓✓</div>
+          </div>
+
+          <div class="msg bot">
+            <div class="card-title">
+              <span id="h-b1-title">1. Confirm Extracted Details (OCR)</span>
+              <span class="badge pass">CONFIDENCE 97%</span>
+            </div>
+            <div class="ocr-grid">
+              <div class="ocr-field"><label>Applicant (Masked VID)</label><strong>Ananya Kumari (4821)</strong></div>
+              <div class="ocr-field"><label>Annual Income</label><strong>₹2,10,000</strong></div>
+              <div class="ocr-field"><label>Issue Date (FY Check)</label><strong>18/04/2026 (FY 26–27)</strong></div>
+              <div class="ocr-field"><label>Issuing Authority</label><strong>Circle Officer, Gaya</strong></div>
+            </div>
+            <div class="check-list">
+              <div class="check-row"><span>Income ≤ ₹2.50L Ceiling (PMS-SC)</span><span class="badge pass">PASS</span></div>
+              <div class="check-row"><span>FY 2026–27 Validity Window</span><span class="badge pass">PASS</span></div>
+              <div class="check-row"><span>Competent Revenue Authority</span><span class="badge pass">PASS</span></div>
+              <div class="check-row"><span>NPCI Bank Seeding & Face-Auth OTR</span><span class="badge pass">API VERIFIED</span></div>
+            </div>
+            <div class="citation-box">
+              <strong>Source Stamp:</strong> MoSJE Circular No. 11017/2026-SCD-V (Effective FY 2026–27) & Bihar RTPS Dept Rule 4.2 · <a>Open PDF</a>
+            </div>
+            <div class="voice-bar">
+              <span class="play-dot" onclick="alert('Playing Bhashini/Bulbul v2 Hindi audio summary (₹0.30/req): Aapka aay pramaan patra FY 2026-27 ke liye maanya hai...')">▶</span>
+              <span>Listen in Magahi / Hindi (0:18 · Bhashini)</span>
+            </div>
+            <div class="btn-row">
+              <button class="wa-btn" onclick="alert('Readiness Slip #NSP-RDY-2026-441 generated! You can safely submit on NSP Portal.')">✓ Confirm & Save Slip</button>
+              <button class="wa-btn secondary" onclick="switchScenario('recovery')">Test Error Path →</button>
+            </div>
+            <div class="msg-time">9:39 PM</div>
+          </div>
+        </div>
+
+        <!-- SCENARIO B: AI ERROR RECOVERY PATH -->
+        <div class="chat-body hidden" id="chat-recovery">
+          <div class="msg user">
+            <div>Attached: <strong>Old_Stamp_Income_Cert.jpg</strong><br>News says SC income limit is ₹4.5L now. Is my ₹3.2L cert valid?</div>
+            <div class="msg-time">9:40 PM ✓✓</div>
+          </div>
+
+          <div class="msg bot" id="recovery-card">
+            <div class="card-title">
+              <span>⚠ Rule Guardrail + Low-Confidence OCR</span>
+              <span class="badge warn" id="ocr-conf-badge">OCR 74% — EDIT</span>
+            </div>
+            <div style="font-size:10px; color:#991B1B; background:#FEF2F2; border:1px solid #FECACA; padding:5px 7px; border-radius:5px; margin-bottom:6px;">
+              <strong>Deterministic Rule Override:</strong> Proposed ₹4.5L SC ceiling is <strong>NOT notified</strong> yet. Legal ceiling remains <strong>₹2.50L</strong> (MoSJE Circular v2026.2).
+            </div>
+            <div class="ocr-grid">
+              <div class="ocr-field"><label>Annual Income</label><strong>₹3,20,000</strong></div>
+              <div class="ocr-field">
+                <label>Issue Date (Smudged — Tap to Fix)</label>
+                <input type="text" id="edit-date-input" value="14/08/2025" />
+              </div>
+            </div>
+            <div class="check-list" id="recovery-checks">
+              <div class="check-row"><span>Income ≤ ₹2.50L (Notified Rule)</span><span class="badge fail">FAIL (+₹70k)</span></div>
+              <div class="check-row" id="date-check-row"><span>Date Read: 14/08/2025 (Unverified)</span><span class="badge warn">VERIFY DATE</span></div>
+            </div>
+            <div class="citation-box">
+              <strong>Verify Rule:</strong> MoSJE Notified Cap ₹2.50L (15 Mar 2026) · <a>View Official Circular</a><br>
+              <em>AI guidance is advisory only; Department retains final authority.</em>
+            </div>
+            <div class="btn-row">
+              <button class="wa-btn amber" onclick="applyDateFix()">Fix Date → 14/03/2025</button>
+              <button class="wa-btn danger" onclick="triggerHumanRescue()">I Disagree · Human Rescue</button>
+            </div>
+            <div class="msg-time">9:40 PM</div>
+          </div>
+
+          <div class="msg bot hidden" id="rescue-ticket">
+            <div class="card-title">
+              <span>District DeGS Urgent Rescue Logged</span>
+              <span class="badge info">SLA &lt; 4 HRS</span>
+            </div>
+            <div style="font-size:10px; line-height:1.4;">
+              <strong>Token:</strong> <code>#DeGS-GY-8842</code> (Pre-Deadline Priority)<br>
+              <strong>Safe Callback Window (Shared Phone):</strong> Tomorrow 7:30 AM – 8:30 AM (IVR / Hindi)<br>
+              <strong>System Action:</strong> Flagged to NeGD Rule-Ops. If systemic circular error confirmed, <strong>&lt;2 hr Rule Kill-Switch</strong> pauses affected prompt & broadcasts SMS correction.
+            </div>
+            <div class="msg-time">9:41 PM</div>
+          </div>
+        </div>
+
+        <div class="wa-footer">
+          <div class="wa-input-mock">Reply with 1–3 or hold mic to speak...</div>
+          <span style="font-weight:800; color:#075E54;">MIC</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDE PANEL: SCENARIO CONTROLS & ACCEPTANCE CRITERIA -->
+    <div class="side-panel">
+      <h2>Interactive Walkthrough & Live Acceptance Criteria</h2>
+      <p class="lead">Toggle between the <strong>Happy Path</strong> (verified pre-submission readiness) and the <strong>AI Error Recovery Path</strong> (smudged regional OCR misread + unnotified ₹4.5L rule-drift override + human rescue). Every UI state below maps to a testable PRD Acceptance Criterion.</p>
+
+      <div class="scenario-cards">
+        <div class="sc-card active" id="sc-happy" onclick="switchScenario('happy')">
+          <h3>Scenario A: Happy Path</h3>
+          <p>DigiLocker/OCR extracts income, CO authority & FY date; deterministic rule engine + NPCI API verify readiness with source citation.</p>
+        </div>
+        <div class="sc-card" id="sc-recovery" onclick="switchScenario('recovery')">
+          <h3>Scenario B: AI Error Recovery</h3>
+          <p>Blocks unnotified ₹4.5L rule drift, flags smudged 74% OCR date for manual edit, and opens &lt;4 hr DeGS Human Rescue token.</p>
+        </div>
+      </div>
+
+      <div class="ac-box">
+        <div class="ac-head">
+          <span>Testable PRD Acceptance Criteria (MVP Release 1)</span>
+          <span>6 Core Gates</span>
+        </div>
+        <div class="ac-item"><span class="ac-id">AC-1</span><div><strong>Zero Parametric Rules:</strong> Every income cap & FY cutoff MUST resolve from versioned JSON Circular Registry with clickable PDF source stamp (0% LLM memory).</div></div>
+        <div class="ac-item"><span class="ac-id">AC-2</span><div><strong>Mandatory OCR Confirmation:</strong> Any paper scan field with OCR confidence &lt;90% MUST render as an editable input with yellow warning badge before evaluation.</div></div>
+        <div class="ac-item"><span class="ac-id">AC-3</span><div><strong>Shared-Phone Privacy (DPDP 2025):</strong> Never request or voice-read raw 12-digit Aadhaar/bank numbers; use Masked VID/App ID & auto-purge scan images within 24h on MeghRaj.</div></div>
+        <div class="ac-item"><span class="ac-id">AC-4</span><div><strong>Pre-Deadline Human Rescue:</strong> Clicking "I Disagree" within 72h of deadline MUST issue a DeGS priority token (&lt;4h SLA) with user-selected safe callback window.</div></div>
+        <div class="ac-item"><span class="ac-id">AC-5</span><div><strong>Rule Kill-Switch:</strong> Verified stale-rule escalation (&gt;0.5% sessions) MUST pause affected scheme guidance within &lt;2 hrs and trigger SMS/WA correction broadcast.</div></div>
+        <div class="ac-item"><span class="ac-id">AC-6</span><div><strong>Feature-Phone Parity:</strong> Core eligibility & NPCI readiness checks MUST run over 2-way Bhashini IVR on ₹799 Jio Bharat phones without requiring an app install.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODE 2: CSC VLE ASSISTED WORKBENCH -->
+  <div id="view-vle" class="hidden">
+    <div class="vle-shell" id="vle-capture">
+      <div class="vle-nav">
+        <div class="left">
+          <span class="brand-badge">CSC VLE WORKBENCH</span>
+          <div>
+            <h2>NSP Pre-Submission Readiness Desk — Gaya District Pilot</h2>
+            <div class="meta">Operator: Ramesh Prasad (CSC ID: BR-GY-0412) · Rule Registry v2026.2 (Synced 12m ago) · MeghRaj Sovereign Cloud</div>
+          </div>
+        </div>
+        <span class="badge pass" style="font-size:10px; padding:4px 8px;">API SETU + NPCI LIVE</span>
+      </div>
+
+      <div class="vle-kpis">
+        <div class="kpi-tile">
+          <div class="k-lbl">Today's Pre-Checks</div>
+          <div class="k-val">34</div>
+          <div class="k-sub">29 Passed · 5 Rescued Before Filing</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="k-lbl">Defects Caught Upstream</div>
+          <div class="k-val">14.7%</div>
+          <div class="k-sub">Avg 1.8 → 1.1 Visits Saved</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="k-lbl">Verified VLE Incentive</div>
+          <div class="k-val">₹435</div>
+          <div class="k-sub">₹15 / Error-Free L1 Acceptance</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="k-lbl">DeGS Escalation Queue</div>
+          <div class="k-val">1 Urgent</div>
+          <div class="k-sub">SLA &lt; 4 hrs (Deadline &lt; 24h)</div>
+        </div>
+      </div>
+
+      <div class="vle-body">
+        <table class="vle-table">
+          <thead>
+            <tr>
+              <th>Applicant (VID Masked)</th>
+              <th>Scheme (FY 26–27)</th>
+              <th>Income Cert OCR / DigiLocker</th>
+              <th>NPCI & Face-OTR</th>
+              <th>Readiness Verdict</th>
+              <th>VLE Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Ananya Kumari</strong><br><span style="color:#6B7280;font-size:9.5px;">VID XXXX-4821 · Shared Phone</span></td>
+              <td>PMS-SC (Cap ₹2.5L)</td>
+              <td>₹2.10L · 18/04/2026 · CO Gaya <span class="badge pass">97%</span></td>
+              <td><span class="badge pass">SEEDED + OTR OK</span></td>
+              <td><span class="badge pass">READY TO FILE</span></td>
+              <td><button class="vle-action-btn teal" onclick="alert('Printed bilingual Readiness Slip #NSP-RDY-441 for Ananya Kumari.')">Print Verified Slip</button></td>
+            </tr>
+            <tr style="background:#FFFBEB;">
+              <td><strong>Ravi Shankar</strong><br><span style="color:#6B7280;font-size:9.5px;">VID XXXX-9104 · Rural Block</span></td>
+              <td>PMS-SC (Cap ₹2.5L)</td>
+              <td>₹1.85L · <strong>14/03/2025</strong> (Expired FY!) <span class="badge fail">OCR 74%</span></td>
+              <td><span class="badge fail">NPCI UNSEEDED</span></td>
+              <td><span class="badge fail">BLOCKED — FIX FIRST</span></td>
+              <td><button class="vle-action-btn outline" onclick="alert('Logged DeGS Tatkal Certificate & Bank NPCI Seeding Checklist for Ravi Shankar (#DeGS-GY-8842).')">Escalate DeGS</button></td>
+            </tr>
+            <tr>
+              <td><strong>Sita Devi (Mother)</strong><br><span style="color:#6B7280;font-size:9.5px;">VID XXXX-3319 · Feature Phone IVR</span></td>
+              <td>NMMSS (Cap ₹3.5L)</td>
+              <td>Notary Affidavit Uploaded <span class="badge fail">INVALID ISSUER</span></td>
+              <td><span class="badge pass">SEEDED + OTR OK</span></td>
+              <td><span class="badge warn">NEEDS CO CERT</span></td>
+              <td><button class="vle-action-btn" onclick="alert('Triggered Bihar RTPS Tatkal Income Certificate (2-day SLA) workflow.')">Start Tatkal Cert</button></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="vle-detail-bar">
+          <div>
+            <strong>Why Human-Mediated CSC Workbench?</strong> Adapts ASHABot topology: VLEs earn <strong>₹15 outcome-linked incentive</strong> per verified error-free submission (not raw volume), acting as a live safety filter for handwritten regional certificates and shared-phone rural families.
+          </div>
+          <span class="badge info" style="white-space:nowrap;">DPDP 24h AUTO-PURGE ON</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let isHindi = false;
+  function switchMode(mode) {
+    document.getElementById('view-citizen').classList.toggle('hidden', mode !== 'citizen');
+    document.getElementById('view-vle').classList.toggle('hidden', mode !== 'vle');
+    document.getElementById('tab-citizen').classList.toggle('active', mode === 'citizen');
+    document.getElementById('tab-vle').classList.toggle('active', mode === 'vle');
+  }
+  function switchScenario(sc) {
+    document.getElementById('chat-happy').classList.toggle('hidden', sc !== 'happy');
+    document.getElementById('chat-recovery').classList.toggle('hidden', sc !== 'recovery');
+    document.getElementById('sc-happy').classList.toggle('active', sc === 'happy');
+    document.getElementById('sc-recovery').classList.toggle('active', sc === 'recovery');
+  }
+  function toggleLang() {
+    isHindi = !isHindi;
+    document.getElementById('h-u1').innerHTML = isHindi
+      ? 'संलग्न: <strong>Income_Cert_Gaya_2026.jpg</strong><br>कल अंतिम तिथि है। क्या यह आय प्रमाण पत्र PMS-SC के लिए मान्य है?'
+      : 'Attached: <strong>Income_Cert_Gaya_2026.jpg</strong><br>Deadline is tomorrow for PMS-SC. Will this certificate work?';
+    document.getElementById('h-b1-title').textContent = isHindi
+      ? '1. पढ़े गए विवरण की पुष्टि करें (OCR)'
+      : '1. Confirm Extracted Details (OCR)';
+  }
+  function applyDateFix() {
+    document.getElementById('edit-date-input').value = '14/03/2025';
+    document.getElementById('ocr-conf-badge').textContent = 'USER CORRECTED';
+    document.getElementById('ocr-conf-badge').className = 'badge info';
+    document.getElementById('date-check-row').innerHTML =
+      '<span>FY 2024–25 Cert (Expired for FY 26–27)</span><span class="badge fail">EXPIRED FY</span>';
+  }
+  function triggerHumanRescue() {
+    document.getElementById('rescue-ticket').classList.remove('hidden');
+  }
+
+  // URL param capture helper for 3x retina PPT screenshots
+  const params = new URLSearchParams(window.location.search);
+  const cap = params.get('capture');
+  if (cap) {
+    document.body.classList.add('capture-mode');
+    if (cap === 'happy') { switchMode('citizen'); switchScenario('happy'); }
+    if (cap === 'recovery') { switchMode('citizen'); switchScenario('recovery'); applyDateFix(); triggerHumanRescue(); }
+    if (cap === 'vle') { switchMode('vle'); }
+  }
+</script>
+</body>
+</html>
